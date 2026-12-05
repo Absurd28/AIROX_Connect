@@ -1,0 +1,44 @@
+name: Feature request
+description: An idea for the AIROX Connect app.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Please check the [Roadmap](https://github.com/Absurd28/AIROX_Connect#%EF%B8%8F-roadmap) and the [existing issues](https://github.com/Absurd28/AIROX_Connect/issues) first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would it solve?
+      description: What are you trying to do from your phone, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to happen?
+      description: Which screen would it be on, and what would it do on the PC?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Other ways to get there, or how you work around it now.
+  - type: dropdown
+    id: side
+    attributes:
+      label: Does it need a change on the PC too?
+      description: The PC side (airox-connectd) is in the AIRUX repository.
+      options:
+        - "No, only the app"
+        - "Yes, the PC side too"
+        - "Not sure"
+    validations:
+      required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on it?
+      options:
+        - label: I would like to send a pull request for this

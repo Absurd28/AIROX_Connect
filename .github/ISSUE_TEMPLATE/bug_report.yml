@@ -1,0 +1,93 @@
+name: Bug report
+description: Something in the AIROX Connect app does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check the [existing issues](https://github.com/Absurd28/AIROX_Connect/issues) first.
+        **Security problems do not go here:** see [SECURITY.md](https://github.com/Absurd28/AIROX_Connect/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: A short description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: One step per line, starting from a screen we can find.
+      placeholder: |
+        1. Open the app, Home → Tasks → Processes
+        2. Tap ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: The exact message, or a screenshot.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Pairing
+        - Home
+        - Talk to AIRA (text or voice)
+        - Task Manager
+        - Files
+        - Clipboard and links
+        - Touchpad, keyboard and media
+        - Second screen or glance
+        - Power and Wake-on-LAN
+        - Notifications and approvals
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Android Settings → Apps → AIROX Connect shows it. Or the commit you built.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or tablet, and Android version
+      placeholder: Pixel 7, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: pc
+    attributes:
+      label: The PC
+      description: AIRUX version (`cat /etc/os-release`), real hardware or a VM, and how phone and PC are connected (same Wi-Fi, Ethernet, hotspot...).
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        With USB debugging on, `adb logcat -s AIROXConnect` (or `adb logcat` around the problem). On the PC, `journalctl --user -b | grep -i airox`.
+        **Read them first and remove anything private** (names of files, PCs, networks).
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Does it happen every time? Did it work before? Any workaround?

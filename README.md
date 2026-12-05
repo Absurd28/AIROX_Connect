@@ -209,6 +209,12 @@ docs/         protocol, screenshots
 - [ ] Reach your PC from other networks (a Tor onion service: no account, no port forwarding)
 - [ ] iOS
 
+## 🤝 Contributing
+
+Bug reports, tests on more phones and tablets, and pull requests are welcome: see
+**[CONTRIBUTING.md](CONTRIBUTING.md)**. Report security problems privately, as described in
+[SECURITY.md](SECURITY.md).
+
 ## 📄 License
 
 MIT. It uses AndroidX, Jetpack Compose, Material 3, CameraX, Kotlin and kotlinx.coroutines, OkHttp
