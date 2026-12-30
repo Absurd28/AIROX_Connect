@@ -100,13 +100,7 @@ fun FilesScreen() {
             }
             LazyColumn(Modifier.fillMaxSize().testTag("fileList")) {
                 items(listing?.optJSONArray("items").orEmptyList(), key = { it.optString("path") }) { f ->
-                    FileRow(f, onOpen = { path = f.optString("path") }, onGet = {
-                        act(ctx, "connect", "send_files", JSONObject().put("paths", JSONArray(listOf(f.optString("path")))), quiet = true) { r ->
-                            r.optJSONObject("data")?.optJSONArray("offers").orEmptyList().forEach { o ->
-                                Transfers.download(ctx, o.getString("tid"), o.getString("name"), o.getLong("size"), o.optString("mime"))
-                            }
-                        }
-                    })
+                    FileRow(f, onOpen = { path = f.optString("path") }, onGet = { fetchFile(ctx, f.optString("path")) })
                 }
                 if (listing == null) item { Muted("Loading…", Modifier.padding(12.dp)) }
                 item { Spacer(Modifier.size(90.dp)) }

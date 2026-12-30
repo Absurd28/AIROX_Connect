@@ -1,10 +1,15 @@
 package org.airux.connect.ui.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,14 +27,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -41,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -48,8 +57,12 @@ import kotlinx.coroutines.launch
 import org.airux.connect.media.Recorder
 import org.airux.connect.net.Msg
 import org.airux.connect.net.Session
+import org.airux.connect.net.orEmptyList
+import org.airux.connect.transfer.Transfers
 import org.airux.connect.ui.theme.Ax
 import org.airux.connect.ui.theme.Muted
+import org.json.JSONArray
+import org.json.JSONObject
 
 @Composable
 fun AiraScreen() {
@@ -57,7 +70,10 @@ fun AiraScreen() {
     val list by Session.transcript.collectAsState()
     val busy by Session.busy.collectAsState()
     val airaUp by Session.airaUp.collectAsState()
+    val work by Session.work.collectAsState()
+    val features by Session.features.collectAsState()
     var text by remember { mutableStateOf("") }
+    var sheet by remember { mutableStateOf("") }
     val rec = remember { Recorder() }
     var recording by remember { mutableStateOf(false) }
     val state = rememberLazyListState()
@@ -86,6 +102,11 @@ fun AiraScreen() {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         if (!airaUp) Muted("AIRA isn't running on the PC right now.", Modifier.padding(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if ("skills" in features) AssistChip({ sheet = "skills" }, { Text("What can I ask?") }, Modifier.testTag("skills"))
+            if ("lists" in features) AssistChip({ sheet = "lists" }, { Text("Reminders and ideas") }, Modifier.testTag("lists"))
+        }
+        if (work.isNotEmpty()) WorkRow(work)
         LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("transcript"), state = state,
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (list.isEmpty()) item {
@@ -113,10 +134,39 @@ fun AiraScreen() {
             }
         }
     }
+    when (sheet) {
+        "skills" -> SkillsSheet({ text = it; sheet = "" }) { sheet = "" }
+        "lists" -> ListsSheet { sheet = "" }
+    }
+}
+
+/** What AIRA does in the background on the PC, with a way to end it. */
+@Composable
+fun WorkRow(work: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Ax.panel, RoundedCornerShape(12.dp)).padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(work, Modifier.weight(1f).testTag("work"), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        TextButton({ Session.stopWork() }, Modifier.testTag("workStop")) { Text("Stop", color = Ax.red) }
+    }
+}
+
+/** Fetch a document from the PC into the phone's Downloads. The PC's broker asks first, as for every file. */
+fun fetchFile(ctx: Context, path: String) =
+    act(ctx, "connect", "send_files", JSONObject().put("paths", JSONArray(listOf(path))), quiet = true) { r ->
+        r.optJSONObject("data")?.optJSONArray("offers").orEmptyList().forEach { o ->
+            Transfers.download(ctx, o.getString("tid"), o.getString("name"), o.getLong("size"), o.optString("mime"))
+        }
+    }
+
+private fun openPage(ctx: Context, url: String) = try {
+    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+} catch (e: ActivityNotFoundException) {
+    toast(ctx, "No browser on this phone")
 }
 
 @Composable
 private fun Bubble(m: Msg) {
+    val ctx = LocalContext.current
     val mine = m.who == "you"
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
@@ -125,6 +175,17 @@ private fun Bubble(m: Msg) {
             ).padding(12.dp),
         ) {
             Text(m.text, fontSize = 15.sp, modifier = if (m.who == "aira") Modifier.testTag("airaReply") else Modifier)
+            m.files.forEach { f ->
+                Row(Modifier.fillMaxWidth().clickable { fetchFile(ctx, f.path) }.padding(vertical = 8.dp).testTag("saveFile"),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Description, null, Modifier.size(18.dp), tint = Ax.blue)
+                    Text("Save ${f.name} to this phone", Modifier.padding(start = 8.dp), color = Ax.blue, fontSize = 14.sp)
+                }
+            }
+            m.sources.forEach { s ->
+                Text("[${s.n}] ${s.title.ifEmpty { s.url }}", Modifier.fillMaxWidth().clickable { openPage(ctx, s.url) }
+                    .padding(vertical = 6.dp).testTag("source"), color = Ax.blue, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             if (m.tags.isNotEmpty() || (mine && m.via.isNotEmpty())) {
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (mine && m.via.isNotEmpty()) Muted("via ${m.via}", size = 11)

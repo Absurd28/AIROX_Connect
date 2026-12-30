@@ -32,7 +32,9 @@ or tablet into a touchpad or a **second screen**, all over your own network.
 
 | | |
 | --- | --- |
-| 🎙️ **Talk to AIRA** | Type, or hold the mic and speak. Your voice is transcribed on the PC (whisper.cpp) and AIRA answers on the phone **in her own voice**. Every answer keeps her *verified* / *unverified* / *not sure* tags. |
+| 🎙️ **Talk to AIRA** | Type, or hold the mic and speak. Your voice is transcribed on the PC (whisper.cpp) and AIRA answers on the phone **in her own voice**. Every answer keeps her *verified* / *unverified* / *not sure* tags. **What can I ask?** lists everything she can do on your PC. |
+| 🧰 **Follow her work** | Long jobs, such as research, a build or a Claude Code task, show what they are doing, with a **Stop** button. Documents she makes can be saved to the phone, and the pages she used open with a tap. |
+| 🗓️ **Reminders and ideas** | See your upcoming reminders and events and your ideas notebook. |
 | 🏠 **See what's going on** | Live CPU, memory and GPU, the apps that are open, what AIRA is doing, recent actions and the Phagos antivirus status. |
 | 📊 **Task Manager** | Processes grouped like Windows (apps, background, system), live performance graphs, startup apps, services and users. End a program, change its priority, start or stop a service. |
 | 📁 **Files both ways** | Browse your PC's home folder and download anything; send photos, videos and documents to the PC, from the app or Android's **Share** menu. Resumable and checked with SHA-256. |
@@ -40,7 +42,7 @@ or tablet into a touchpad or a **second screen**, all over your own network.
 | 🖱️ **Touchpad and media** | Use the phone as mouse and keyboard; play/pause, next track, volume. |
 | 🖥️ **Second screen** | Your phone or tablet becomes **another monitor** of the PC: drag windows onto it and use them by touch. Or mirror a screen. The delay from the PC to your screen is shown live. |
 | 🔌 **Power** | Lock, sleep, restart or shut down the PC, and wake it again with Wake-on-LAN. |
-| 🔔 **Alerts and approvals** | AIRA's reminders, finished jobs and Phagos warnings arrive as notifications. Approve or deny AIRA's risky actions from the phone. Lost your phone? Ask AIRA to ring it. |
+| 🔔 **Alerts and approvals** | AIRA's reminders, finished jobs and Phagos warnings arrive as notifications. Approve or deny AIRA's risky actions from the phone, asked in plain words. Lost your phone? Ask AIRA to ring it. |
 
 ## 📸 Screenshots
 
@@ -206,6 +208,7 @@ docs/         protocol, screenshots
 ## 🗺️ Roadmap
 
 - [x] Android: AIRA, Task Manager, files, clipboard, touchpad, second screen, power, alerts (same network)
+- [x] AIRA's newer skills: running work with Stop, reminders and ideas, documents, sources, "What can I ask?" (needs AIRUX 0.2)
 - [ ] Reach your PC from other networks (a Tor onion service: no account, no port forwarding)
 - [ ] iOS
 

@@ -107,3 +107,15 @@ class TranscriptTest {
         assertEquals(listOf(a, b), merged)
     }
 }
+
+@RunWith(AndroidJUnit4::class)
+class WhenWordsTest {
+    private val today = java.time.LocalDate.of(2026, 11, 14)
+
+    @Test fun daysAreSaidPlainly() {
+        assertEquals("Today, 18:00", org.airux.connect.ui.screens.whenWords("2026-11-14T18:00", today))
+        assertEquals("Tomorrow, 09:05", org.airux.connect.ui.screens.whenWords("2026-11-15T09:05", today))
+        assertTrue(org.airux.connect.ui.screens.whenWords("2027-01-02T09:05", today).endsWith("2027, 09:05"))
+        assertEquals("soon", org.airux.connect.ui.screens.whenWords("soon", today))
+    }
+}

@@ -44,6 +44,7 @@ fun HomeScreen() {
     val act by polled(2500) { Session.get("/v1/activity") }
     val airaUp by Session.airaUp.collectAsState()
     val busy by Session.busy.collectAsState()
+    val work by Session.work.collectAsState()
     val transcript by Session.transcript.collectAsState()
     val a = act
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("home"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -66,6 +67,7 @@ fun HomeScreen() {
                 SectionTitle("AIRA")
                 Text(when { !airaUp -> "AIRA isn't running on the PC"; busy -> "Working on something…"; else -> "Ready" },
                     color = if (airaUp) Ax.green else Ax.amber)
+                if (work.isNotEmpty()) WorkRow(work)
                 transcript.lastOrNull { it.who == "aira" }?.let {
                     Muted("Last: ${it.text}", Modifier.padding(top = 6.dp))
                 }

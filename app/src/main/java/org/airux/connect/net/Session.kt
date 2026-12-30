@@ -41,7 +41,14 @@ sealed class Conn {
     data class Offline(val why: String) : Conn()
 }
 
-data class Msg(val ts: Double, val who: String, val text: String, val tags: List<String> = emptyList(), val via: String = "")
+data class Msg(val ts: Double, val who: String, val text: String, val tags: List<String> = emptyList(), val via: String = "",
+               val files: List<Made> = emptyList(), val sources: List<Src> = emptyList())
+
+/** A document AIRA made on the PC. */
+data class Made(val name: String, val path: String)
+
+/** A page an answer comes from. */
+data class Src(val n: Int, val title: String, val url: String)
 
 data class Confirm(
     val id: String, val src: String, val tool: String, val summary: String, val risks: List<String>, val strong: Boolean,
@@ -61,6 +68,8 @@ object Session {
     val paired = MutableStateFlow<Paired?>(null)
     val transcript = MutableStateFlow<List<Msg>>(emptyList())
     val busy = MutableStateFlow(false)
+    val work = MutableStateFlow("")          // what AIRA does in the background: Claude Code, a build
+    val features = MutableStateFlow<Set<String>>(emptySet())
     val airaUp = MutableStateFlow(false)
     val confirms = MutableStateFlow<List<Confirm>>(emptyList())
     val inputState = MutableStateFlow("off")
@@ -218,6 +227,7 @@ object Session {
         if (ws !== w) return
         ws = null
         airaUp.value = false
+        work.value = ""
         pending.values.forEach { it.completeExceptionally(IOException("connection lost")) }
         pending.clear()
         if (code == 401 || code == 4001) {
@@ -235,6 +245,8 @@ object Session {
                 conn.value = Conn.Online(host ?: "")
                 airaUp.value = m.optBoolean("aira")
                 busy.value = m.optBoolean("busy")
+                work.value = m.optString("work")
+                loadFeatures()
                 inputState.value = m.optString("input", "off")
                 val list = m.optJSONArray("transcript")?.objects().orEmpty().mapNotNull { toMsg(it) }
                 transcript.value = merge(transcript.value, list)
@@ -264,17 +276,20 @@ object Session {
             "you", "aira" -> toMsg(m)?.let { transcript.value = merge(transcript.value, listOf(it)) }
             "thinking", "listening" -> busy.value = true
             "idle" -> busy.value = false
-            "link" -> airaUp.value = m.optBoolean("up")
+            "work" -> work.value = m.optString("text")
+            "link" -> { airaUp.value = m.optBoolean("up"); if (!airaUp.value) work.value = "" }
             "error" -> transcript.value = transcript.value + Msg(System.currentTimeMillis() / 1000.0, "error", m.optString("text"))
             "confirm" -> addConfirm(Confirm(m.getString("id"), "aira", m.optString("tool"), airaSummary(m),
                 m.optJSONArray("risks")?.strings().orEmpty(),
-                m.optJSONArray("risks")?.strings().orEmpty().any { it in STRONG },
+                m.optBoolean("strong") || m.optJSONArray("risks")?.strings().orEmpty().any { it in STRONG },
                 System.currentTimeMillis() + m.optLong("timeout", 120) * 1000))
             "confirm_done" -> confirms.value = confirms.value.filter { it.id != m.optString("id") }
         }
     }
 
     private fun airaSummary(m: JSONObject): String {
+        val plain = m.optString("summary")
+        if (plain.isNotEmpty()) return "AIRA wants to $plain"
         val args = m.optJSONObject("args")
         val what = args?.keys()?.asSequence()?.joinToString(", ") { "$it: ${args.opt(it)}" }.orEmpty()
         return "AIRA wants to use ${m.optString("tool")}${if (what.isNotEmpty()) " ($what)" else ""}. Allow it?"
@@ -287,7 +302,10 @@ object Session {
     private fun toMsg(m: JSONObject): Msg? {
         val e = m.optString("event")
         if (e != "you" && e != "aira") return null
-        return Msg(m.optDouble("ts", 0.0), e, m.optString("text"), m.optJSONArray("tags")?.strings().orEmpty(), m.optString("via"))
+        return Msg(m.optDouble("ts", 0.0), e, m.optString("text"), m.optJSONArray("tags")?.strings().orEmpty(), m.optString("via"),
+            m.optJSONArray("files")?.objects().orEmpty().map { Made(it.optString("name"), it.optString("path")) },
+            m.optJSONArray("sources")?.objects().orEmpty().map { Src(it.optInt("n"), it.optString("title"), it.optString("url")) }
+                .filter { it.url.startsWith("https://") || it.url.startsWith("http://") })
     }
 
     /** The shell replays its history after a reconnect: keep each turn once. */
@@ -300,6 +318,13 @@ object Session {
 
     // ---------------------------------------------------------------- talking to the PC
     fun send(obj: JSONObject): Boolean = ws?.send(obj.toString()) ?: false
+
+    /** What this PC can do; an older AIRUX lists less, and the app then hides the rest. */
+    private fun loadFeatures() {
+        scope.launch { features.value = get("/v1/info").optJSONArray("features")?.strings().orEmpty().toSet() }
+    }
+
+    fun stopWork() = send(JSONObject().put("t", "stop_work"))
 
     fun say(text: String) = send(JSONObject().put("t", "say").put("text", text))
 

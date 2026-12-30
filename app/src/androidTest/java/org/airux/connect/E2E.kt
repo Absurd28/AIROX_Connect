@@ -238,7 +238,7 @@ class E2E {
         // KDE sends a frame when the screen changes, so a still desktop gives about one frame a second:
         // decoded frames and a measured delay are what count
         until(150, "frames on the second screen") { (StreamActivity.current?.framesShown ?: 0) >= 3 && (StreamActivity.current?.lastLatency ?: -1) >= 0 }
-        Thread.sleep(5000)
+        Thread.sleep(10_000)                                // the test script on the PC looks at the new display meanwhile
         result("latency_ms", StreamActivity.current?.lastLatency)
         result("frames", StreamActivity.current?.framesShown)
         step("stream_tap")
@@ -248,6 +248,7 @@ class E2E {
         }
         Thread.sleep(2000)
         step("stream_tapped")
+        Thread.sleep(6000)                                  // it reads the pointer's place before the display goes away
         StreamActivity.current?.finish()
         Thread.sleep(1500)
     }
@@ -280,6 +281,70 @@ class E2E {
         until(240, "AIRA's reply") { !Session.busy.value && Session.transcript.value.lastOrNull()?.who == "aira" }
         result("aira_confirm_reply", Session.transcript.value.last().text.replace("\n", " ").take(160))
         step("aira_confirmed")
+    }
+
+    private fun reply(said: String, seconds: Int = 300, meanwhile: () -> Unit = {}): org.airux.connect.net.Msg {
+        val before = Session.transcript.value.count { it.who == "aira" }
+        assertTrue(Session.say(said))
+        meanwhile()
+        until(seconds, "AIRA's answer to '$said'") { !Session.busy.value && Session.transcript.value.count { it.who == "aira" } > before }
+        return Session.transcript.value.last { it.who == "aira" }
+    }
+
+    private fun pin() {
+        Thread.sleep(2500)
+        val sh = InstrumentationRegistry.getInstrumentation().uiAutomation
+        sh.executeShellCommand("input text ${args.getString("pin") ?: "2468"}").close()
+        Thread.sleep(500)
+        sh.executeShellCommand("input keyevent 66").close()
+    }
+
+    /** What the app shows of AIRA's newer skills. Needs an AIRUX whose /v1/info lists "skills", "lists", "work", "documents" and "sources". */
+    @Test fun t11_what_aira_learned() {
+        main()
+        tap("tab_aira")
+        until(30, "the PC's features") { "skills" in Session.features.value }
+        tap("skills")
+        val first = device.wait(Until.findObject(By.res("skill")), 30_000) ?: throw AssertionError("no skills listed")
+        val said = first.text
+        step("skills_shown"); Thread.sleep(2500)
+        first.click()
+        until(20, "the sentence in the message box") { device.findObject(By.res("sayText"))?.text == said }
+        result("new_skill_in_the_box", said)
+
+        reply("Remind me tomorrow at 6 pm to water the plants")
+        tap("lists")
+        assertNotNull("the reminder in the list", device.wait(Until.findObject(By.text("water the plants")), 30_000))
+        result("new_reminder_listed", device.findObject(By.textStartsWith("Tomorrow, 18:00"))?.text)
+        step("lists_shown"); Thread.sleep(2500)
+        device.pressBack()
+
+        val doc = reply("Turn ~/Documents/e2e-plan.md into a PDF") { if (device.wait(Until.hasObject(By.res("confirmYes")), 15_000)) tap("confirmYes") }
+        result("new_document", doc.files.firstOrNull()?.name)
+        step("document_shown"); Thread.sleep(2500)
+        tap("saveFile")
+        approveInUi("e2e-plan", true)
+        until(120, "the document on the phone") { Transfers.list.value.any { it.name.startsWith("e2e-plan") && it.state == "done" } }
+        result("new_document_saved", Transfers.list.value.last { it.name.startsWith("e2e-plan") }.name)
+
+        assertTrue(Session.say("Ask Claude to wait in LampShop"))
+        val card = device.wait(Until.findObject(By.res("confirmText")), 120_000) ?: throw AssertionError("no question before Claude starts")
+        result("new_question", card.text.replace("\n", " "))
+        assertTrue("starting Claude needs the screen lock", Session.confirms.value.first().strong)
+        tap("confirmYes"); pin()
+        until(120, "the running work") { Session.work.value.isNotEmpty() }
+        assertNotNull("the work card", device.wait(Until.findObject(By.res("work")), 30_000))
+        result("new_work", Session.work.value)
+        step("work_running"); Thread.sleep(6000)
+        tap("workStop")
+        until(60, "the end of the work") { Session.work.value.isEmpty() }
+        step("work_stopped")
+
+        val found = reply("Search the web for the height of the Eiffel Tower") { if (device.wait(Until.hasObject(By.res("confirmYes")), 60_000)) tap("confirmYes") }
+        result("new_sources", found.sources.joinToString { it.url }.ifEmpty { "0" })
+        step("sources_shown"); Thread.sleep(2500)
+        assertTrue("sources under the answer: ${found.text}", found.sources.isNotEmpty())
+        assertNotNull(device.wait(Until.findObject(By.res("source")), 10_000))
     }
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
