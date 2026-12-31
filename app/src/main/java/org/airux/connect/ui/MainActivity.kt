@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -101,7 +105,8 @@ class MainActivity : FragmentActivity() {
     private fun Root() {
         val paired by Session.paired.collectAsState()
         // test tags double as resource ids, so UI tests (UiAutomator) can find the controls
-        Box(Modifier.fillMaxSize().background(Ax.bg).semantics { testTagsAsResourceId = true }) {
+        // Android 15 and later draw the app behind the keyboard: imePadding keeps what is being typed above it
+        Box(Modifier.fillMaxSize().background(Ax.bg).imePadding().semantics { testTagsAsResourceId = true }) {
             if (paired == null || link.value != null) {
                 PairScreen(link.value) { link.value = null }
             } else {
@@ -142,7 +147,8 @@ class MainActivity : FragmentActivity() {
                 )
             },
             bottomBar = {
-                NavigationBar(containerColor = Ax.panel) {
+                // hidden only while a keyboard takes space: a stylus toolbar or a real keyboard takes none
+                if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) NavigationBar(containerColor = Ax.panel) {
                     TABS.forEach { (id, label, icon) ->
                         NavigationBarItem(
                             selected = current == id, onClick = { tab.value = id },

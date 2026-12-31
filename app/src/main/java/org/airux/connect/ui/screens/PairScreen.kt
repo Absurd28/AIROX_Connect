@@ -120,7 +120,10 @@ fun PairScreen(incoming: String?, onDone: () -> Unit) {
             }
         } else if (scanning) {
             Card {
-                Scanner(onCode = { go(it) })
+                Scanner(onCode = { go(it) }, onFail = {
+                    scanning = false
+                    error = "The camera can't be used right now. Try again, or paste the link instead."
+                })
                 Muted("Point the camera at the code in the AIROX Connect window on your PC.", Modifier.padding(top = 10.dp))
                 OutlinedButton(onClick = { scanning = false }, modifier = Modifier.padding(top = 8.dp)) { Text("Cancel") }
             }
@@ -154,7 +157,7 @@ fun PairScreen(incoming: String?, onDone: () -> Unit) {
 }
 
 @Composable
-private fun Scanner(onCode: (String) -> Unit) {
+private fun Scanner(onCode: (String) -> Unit, onFail: () -> Unit) {
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val exec = remember { Executors.newSingleThreadExecutor() }
@@ -166,7 +169,8 @@ private fun Scanner(onCode: (String) -> Unit) {
             val view = PreviewView(c)
             val future = ProcessCameraProvider.getInstance(c)
             future.addListener({
-                val provider = future.get()
+                // a phone without a camera, or one whose camera is busy or broken, answers with an exception
+                val provider = try { future.get() } catch (e: Exception) { onFail(); return@addListener }
                 val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
                 val reader = MultiFormatReader().apply { setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE))) }
                 val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
@@ -188,7 +192,7 @@ private fun Scanner(onCode: (String) -> Unit) {
                     }
                 }
                 provider.unbindAll()
-                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                try { provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis) } catch (e: Exception) { onFail() }
             }, ContextCompat.getMainExecutor(c))
             view
         },
